@@ -45,6 +45,7 @@ Future<void> initServices() async {
     final sizeResult = localStorageRepo.desktopWindowSize;
     final Size windowSize = sizeResult.dataOrNull ?? const Size(400, 800);
 
+
     final WindowOptions windowOptions = WindowOptions(
       size: windowSize,
       center: true,
