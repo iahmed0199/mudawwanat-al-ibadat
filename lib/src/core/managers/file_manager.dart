@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:mudawanat_aleibadat/src/core/repos/local_storage_repo.dart';
+import 'package:mudawanat_aleibadat/src/core/di/injection_container.dart';
+import 'package:mudawanat_aleibadat/src/core/repos/i_local_storage_repo.dart';
 import 'package:mudawanat_aleibadat/src/core/utils/print.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -17,11 +18,13 @@ class FileManager {
   }
 
   static Future init() async {
-    String? pathFromSaved = LocalStorageRepo.appFolderPath;
+    final localStorageRepo = sl<ILocalStorageRepo>();
+    final pathResult = localStorageRepo.appFolderPath;
+    String? pathFromSaved = pathResult.dataOrNull;
 
     if (pathFromSaved == null) {
       pathFromSaved = (await getApplicationSupportDirectory()).path;
-      await LocalStorageRepo.changeAppFolderPath(value: pathFromSaved);
+      await localStorageRepo.changeAppFolderPath(value: pathFromSaved);
     }
     appPrint(pathFromSaved);
     folderPath = pathFromSaved;

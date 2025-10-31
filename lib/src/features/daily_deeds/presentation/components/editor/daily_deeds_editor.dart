@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mudawanat_aleibadat/generated/l10n.dart';
 import 'package:mudawanat_aleibadat/src/core/constants/deeds_reward.dart';
+import 'package:mudawanat_aleibadat/src/core/di/injection_container.dart';
 import 'package:mudawanat_aleibadat/src/core/extension/extension_list.dart';
 import 'package:mudawanat_aleibadat/src/core/shared/loading.dart';
-import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/data_source/daily_deeds_repo.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/models/daily_deeds.dart';
+import 'package:mudawanat_aleibadat/src/features/daily_deeds/domain/usecases/get_daily_deeds_by_date.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/presentation/components/deeds_num_tile.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/presentation/components/deeds_reward_builder.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/presentation/components/deeds_switch_tile.dart';
@@ -48,8 +49,9 @@ class _DailyDeedsEditorState extends State<DailyDeedsEditor> {
   }
 
   Future loadData() async {
-    dailyDeeds = (await dailyDeedsRepo.getDailyDeedsByDate(widget.dateTime)) ??
-        DailyDeeds.empty(date: widget.dateTime);
+    final getDailyDeedsByDate = sl<GetDailyDeedsByDate>();
+    final result = await getDailyDeedsByDate(widget.dateTime);
+    dailyDeeds = result.dataOrNull ?? DailyDeeds.empty(date: widget.dateTime);
     initialValue = dailyDeeds;
     setState(() {
       isLoading = false;

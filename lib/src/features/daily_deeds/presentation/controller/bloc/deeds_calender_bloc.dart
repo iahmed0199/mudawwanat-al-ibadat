@@ -4,12 +4,15 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
+import 'package:mudawanat_aleibadat/src/core/di/injection_container.dart';
 import 'package:mudawanat_aleibadat/src/core/shared/loading.dart';
-import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/data_source/daily_deeds_repo.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/data_source/sf_data_source.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/models/daily_deeds.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/models/daily_deeds_extension.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/models/slot.dart';
+import 'package:mudawanat_aleibadat/src/features/daily_deeds/domain/usecases/add_missing_days.dart';
+import 'package:mudawanat_aleibadat/src/features/daily_deeds/domain/usecases/get_daily_deeds_by_date_range.dart';
+import 'package:mudawanat_aleibadat/src/features/daily_deeds/domain/usecases/insert_daily_deeds.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/presentation/components/editor/daily_deeds_editor.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 
@@ -18,8 +21,19 @@ part 'deeds_calender_state.dart';
 
 class DeedsCalenderBloc extends Bloc<DeedsCalenderEvent, DeedsCalenderState> {
   late final CalendarController controller;
+  final AddMissingDays _addMissingDays;
+  final GetDailyDeedsByDateRange _getDailyDeedsByDateRange;
+  final InsertDailyDeeds _insertDailyDeeds;
 
-  DeedsCalenderBloc() : super(DeedsCalenderLoadingState()) {
+  DeedsCalenderBloc({
+    AddMissingDays? addMissingDays,
+    GetDailyDeedsByDateRange? getDailyDeedsByDateRange,
+    InsertDailyDeeds? insertDailyDeeds,
+  })  : _addMissingDays = addMissingDays ?? sl<AddMissingDays>(),
+        _getDailyDeedsByDateRange =
+            getDailyDeedsByDateRange ?? sl<GetDailyDeedsByDateRange>(),
+        _insertDailyDeeds = insertDailyDeeds ?? sl<InsertDailyDeeds>(),
+        super(DeedsCalenderLoadingState()) {
     on<DeedsCalenderStartEvent>(_start);
     on<DeedsCalenderLoadDataEvent>(_loadData);
     on<DeedsCalenderOnTapEvent>(_onTap);
@@ -33,7 +47,11 @@ class DeedsCalenderBloc extends Bloc<DeedsCalenderEvent, DeedsCalenderState> {
   ) async {
     controller = CalendarController();
 
-    await dailyDeedsRepo.addMissingDays();
+    final result = await _addMissingDays();
+    if (result.isFailure) {
+      // Log error but continue - missing days is not critical
+      // In production, you might want to show a snackbar or log to crashlytics
+    }
 
     add(DeedsCalenderLoadDataEvent());
   }
@@ -55,19 +73,33 @@ class DeedsCalenderBloc extends Bloc<DeedsCalenderEvent, DeedsCalenderState> {
       slots = [];
     }
 
-    final loadedDeeds = await dailyDeedsRepo.getDailyDeedsByDateRange(
-      DateTime.now().subtract(
+    final result = await _getDailyDeedsByDateRange(
+      startDate: DateTime.now().subtract(
         const Duration(
           days: 30,
         ),
       ),
-      DateTime.now().add(
+      endDate: DateTime.now().add(
         const Duration(
           days: 1,
         ),
       ),
     );
 
+    if (result.isFailure) {
+      // On error, continue with empty data
+      // In production, you might want to emit an error state
+      emit(
+        DeedsCalenderLoadedState(
+          dataCollection: dataCollection,
+          slots: slots,
+          dataSource: SlotsDataSourceLoadMore(slots, dataCollection),
+        ),
+      );
+      return;
+    }
+
+    final loadedDeeds = result.dataOrNull ?? [];
     final map = {for (final e in loadedDeeds) e.date: true};
     dataCollection.addAll(map);
 
@@ -167,7 +199,12 @@ class DeedsCalenderBloc extends Bloc<DeedsCalenderEvent, DeedsCalenderState> {
 
     if (result == null) return;
 
-    await dailyDeedsRepo.insertDailyDeeds(result);
+    final insertResult = await _insertDailyDeeds(result);
+    if (insertResult.isFailure) {
+      // On error, don't update UI
+      // In production, you might want to show an error message
+      return;
+    }
 
     final Map<DateTime, bool> dataCollection;
     final List<Slot> slots;

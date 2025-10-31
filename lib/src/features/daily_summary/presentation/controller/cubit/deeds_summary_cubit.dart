@@ -4,8 +4,9 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:mudawanat_aleibadat/src/core/constants/deeds_columns.dart';
+import 'package:mudawanat_aleibadat/src/core/di/injection_container.dart';
 import 'package:mudawanat_aleibadat/src/core/extension/extension_string.dart';
-import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/data_source/daily_deeds_repo.dart';
+import 'package:mudawanat_aleibadat/src/features/daily_deeds/domain/usecases/get_statistics.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/presentation/controller/bloc/deeds_calender_bloc.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_summary/data/models/stats_model.dart';
 
@@ -13,11 +14,14 @@ part 'deeds_summary_state.dart';
 
 class DeedsSummaryCubit extends Cubit<DeedsSummaryState> {
   final DeedsCalenderBloc deedsCalenderBloc;
+  final GetStatistics _getStatistics;
   late StreamSubscription deedsCalenderSubscription;
 
   DeedsSummaryCubit(
-    this.deedsCalenderBloc,
-  ) : super(DeedsSummaryLoading()) {
+    this.deedsCalenderBloc, {
+    GetStatistics? getStatistics,
+  })  : _getStatistics = getStatistics ?? sl<GetStatistics>(),
+        super(DeedsSummaryLoading()) {
     deedsCalenderSubscription = deedsCalenderBloc.stream.listen((state) {
       loadData();
     });
@@ -25,7 +29,8 @@ class DeedsSummaryCubit extends Cubit<DeedsSummaryState> {
   static const String fastingColumn = "fasting";
 
   Future loadData() async {
-    final int totalDays = await dailyDeedsRepo.daysCount();
+    final daysCountResult = await _getStatistics.getDaysCount();
+    final int totalDays = daysCountResult.dataOrNull ?? 0;
 
     final List<Future> futures = [
       _loadFasting(totalDays),
@@ -60,7 +65,8 @@ class DeedsSummaryCubit extends Cubit<DeedsSummaryState> {
       percentage = 1;
       count = 0;
     } else {
-      count = await dailyDeedsRepo.countNonZeroValues(fastingColumn);
+      final result = await _getStatistics.countNonZeroValues(fastingColumn);
+      count = result.dataOrNull ?? 0;
       percentage = count / totalDays;
     }
 
@@ -83,7 +89,8 @@ class DeedsSummaryCubit extends Cubit<DeedsSummaryState> {
         percentage = 1;
         times = 0;
       } else {
-        times = await dailyDeedsRepo.countNonZeroValues(label);
+        final result = await _getStatistics.countNonZeroValues(label);
+        times = result.dataOrNull ?? 0;
 
         percentage = times / totalDays;
       }
@@ -113,8 +120,10 @@ class DeedsSummaryCubit extends Cubit<DeedsSummaryState> {
         times = 0;
         count = 0;
       } else {
-        count = await dailyDeedsRepo.sumColumn(label);
-        times = await dailyDeedsRepo.countNonZeroValues(label);
+        final sumResult = await _getStatistics.sumColumn(label);
+        count = sumResult.dataOrNull ?? 0;
+        final result = await _getStatistics.countNonZeroValues(label);
+        times = result.dataOrNull ?? 0;
         percentage = times / totalDays;
       }
 
@@ -143,8 +152,10 @@ class DeedsSummaryCubit extends Cubit<DeedsSummaryState> {
         times = 0;
         count = 0;
       } else {
-        count = await dailyDeedsRepo.sumColumn(label);
-        times = await dailyDeedsRepo.countNonZeroValues(label);
+        final sumResult = await _getStatistics.sumColumn(label);
+        count = sumResult.dataOrNull ?? 0;
+        final result = await _getStatistics.countNonZeroValues(label);
+        times = result.dataOrNull ?? 0;
         percentage = times / totalDays;
       }
 
