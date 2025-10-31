@@ -1,44 +1,68 @@
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
-import 'package:mudawanat_aleibadat/src/core/repos/local_storage_repo.dart';
+import 'package:mudawanat_aleibadat/src/core/di/injection_container.dart';
+import 'package:mudawanat_aleibadat/src/core/repos/i_local_storage_repo.dart';
 
 part 'theme_state.dart';
 
 class ThemeCubit extends Cubit<ThemeState> {
-  ThemeCubit()
-      : super(
+  final ILocalStorageRepo _localStorageRepo;
+
+  ThemeCubit({ILocalStorageRepo? localStorageRepo})
+      : _localStorageRepo = localStorageRepo ?? sl<ILocalStorageRepo>(),
+        super(
           ThemeState(
-            brightness: LocalStorageRepo.getBrightness(),
-            color: LocalStorageRepo.getColor(),
-            useMaterial3: LocalStorageRepo.getUseMaterial3(),
-            useOldTheme: LocalStorageRepo.getUseOldTheme(),
-            locale: LocalStorageRepo.getLocale(),
+            brightness: (localStorageRepo ?? sl<ILocalStorageRepo>())
+                .getBrightness()
+                .dataOrNull ?? Brightness.dark,
+            color: (localStorageRepo ?? sl<ILocalStorageRepo>())
+                .getColor()
+                .dataOrNull ?? Colors.brown,
+            useMaterial3: (localStorageRepo ?? sl<ILocalStorageRepo>())
+                .getUseMaterial3()
+                .dataOrNull ?? true,
+            useOldTheme: (localStorageRepo ?? sl<ILocalStorageRepo>())
+                .getUseOldTheme()
+                .dataOrNull ?? false,
+            locale: (localStorageRepo ?? sl<ILocalStorageRepo>())
+                .getLocale()
+                .dataOrNull,
           ),
         );
 
   Future<void> changeBrightness(Brightness brightness) async {
-    await LocalStorageRepo.setBrightness(brightness);
-    emit(state.copyWith(brightness: brightness));
+    final result = await _localStorageRepo.setBrightness(brightness);
+    if (result.isSuccess) {
+      emit(state.copyWith(brightness: brightness));
+    }
   }
 
   Future<void> changeUseMaterial3(bool useMaterial3) async {
-    await LocalStorageRepo.setUseMaterial3(useMaterial3);
-    emit(state.copyWith(useMaterial3: useMaterial3));
+    final result = await _localStorageRepo.setUseMaterial3(useMaterial3);
+    if (result.isSuccess) {
+      emit(state.copyWith(useMaterial3: useMaterial3));
+    }
   }
 
   Future<void> changeUseOldTheme(bool useOldTheme) async {
-    await LocalStorageRepo.setUseOldTheme(useOldTheme);
-    emit(state.copyWith(useOldTheme: useOldTheme));
+    final result = await _localStorageRepo.setUseOldTheme(useOldTheme);
+    if (result.isSuccess) {
+      emit(state.copyWith(useOldTheme: useOldTheme));
+    }
   }
 
   Future<void> changeColor(Color color) async {
-    await LocalStorageRepo.setColor(color);
-    emit(state.copyWith(color: color));
+    final result = await _localStorageRepo.setColor(color);
+    if (result.isSuccess) {
+      emit(state.copyWith(color: color));
+    }
   }
 
   Future<void> changeLocale(Locale locale) async {
-    await LocalStorageRepo.changeLocale(locale);
-    emit(state.copyWith(locale: locale));
+    final result = await _localStorageRepo.changeLocale(locale);
+    if (result.isSuccess) {
+      emit(state.copyWith(locale: locale));
+    }
   }
 }

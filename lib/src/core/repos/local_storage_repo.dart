@@ -3,28 +3,61 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:mudawanat_aleibadat/src/core/constants/constants.dart';
+import 'package:mudawanat_aleibadat/src/core/errors/failures.dart';
+import 'package:mudawanat_aleibadat/src/core/repos/i_local_storage_repo.dart';
 import 'package:mudawanat_aleibadat/src/core/utils/print.dart';
+import 'package:mudawanat_aleibadat/src/core/utils/result.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_statistics/data/models/time_range.dart';
 
-class LocalStorageRepo {
-  static late final Box _box;
+class LocalStorageRepo implements ILocalStorageRepo {
+  late final Box _box;
 
-  static Future init() async {
-    _box = await Hive.openBox(kHiveBoxName);
+  @override
+  Future<Result<void>> init() async {
+    try {
+      _box = await Hive.openBox(kHiveBoxName);
+      return const Result.success(null);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure(
+          'Failed to initialize Hive box: $e',
+          stackTrace,
+        ),
+      );
+    }
   }
 
   ///* ******* App folder path ******* */
   static const String appFolderPathKey = "appFolderPath";
-  static String? get appFolderPath {
-    return _box.get(appFolderPathKey) as String?;
+  
+  @override
+  Result<String?> get appFolderPath {
+    try {
+      return Result.success(_box.get(appFolderPathKey) as String?);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to get app folder path: $e', stackTrace),
+      );
+    }
   }
 
-  static Future<void> changeAppFolderPath({required String value}) =>
-      _box.put(appFolderPathKey, value);
+  @override
+  Future<Result<void>> changeAppFolderPath({required String value}) async {
+    try {
+      await _box.put(appFolderPathKey, value);
+      return const Result.success(null);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to change app folder path: $e', stackTrace),
+      );
+    }
+  }
 
   ///* ******* desktop Window Size ******* */
   static const String desktopWindowSizeKey = "desktopWindowSize";
-  static Size? get desktopWindowSize {
+  
+  @override
+  Result<Size?> get desktopWindowSize {
     try {
       final data =
           jsonDecode(_box.get(desktopWindowSizeKey) as String? ?? "{}") as Map<String, dynamic>;
@@ -32,91 +65,206 @@ class LocalStorageRepo {
       final double width = (data['width'] as num).toDouble();
       final double height = (data['height'] as num).toDouble();
 
-      return Size(width, height);
-    } catch (e) {
-      changeDesktopWindowSize(const Size(400, 800));
-      appPrint(e);
+      return Result.success(Size(width, height));
+    } catch (e, stackTrace) {
+      // Try to set default and return it
+      try {
+        final screenSize = {
+          'width': 400.0,
+          'height': 800.0,
+        };
+        final String data = jsonEncode(screenSize);
+        _box.put(desktopWindowSizeKey, data);
+        appPrint(e);
+        return Result.success(const Size(400, 800));
+      } catch (e2) {
+        return Result.failure(
+          LocalStorageFailure(
+            'Failed to get desktop window size: $e',
+            stackTrace,
+          ),
+        );
+      }
     }
-    return null;
   }
 
-  static Future<void> changeDesktopWindowSize(Size value) {
-    final screenSize = {
-      'width': value.width,
-      'height': value.height,
-    };
-    final String data = jsonEncode(screenSize);
-    return _box.put(desktopWindowSizeKey, data);
+  @override
+  Future<Result<void>> changeDesktopWindowSize(Size value) async {
+    try {
+      final screenSize = {
+        'width': value.width,
+        'height': value.height,
+      };
+      final String data = jsonEncode(screenSize);
+      await _box.put(desktopWindowSizeKey, data);
+      return const Result.success(null);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to change desktop window size: $e', stackTrace),
+      );
+    }
   }
 
   ///* ******* Themes ******* */
   static const String brightnessKey = "ThemeBrightness";
 
-  static Brightness getBrightness() {
-    final String? brightness = _box.get(brightnessKey) as String?;
-    return brightness == Brightness.light.toString() ? Brightness.light : Brightness.dark;
+  @override
+  Result<Brightness> getBrightness() {
+    try {
+      final String? brightness = _box.get(brightnessKey) as String?;
+      return Result.success(
+        brightness == Brightness.light.toString() ? Brightness.light : Brightness.dark,
+      );
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to get brightness: $e', stackTrace),
+      );
+    }
   }
 
-  static Future setBrightness(Brightness brightness) async {
-    await _box.put(brightnessKey, brightness.toString());
+  @override
+  Future<Result<void>> setBrightness(Brightness brightness) async {
+    try {
+      await _box.put(brightnessKey, brightness.toString());
+      return const Result.success(null);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to set brightness: $e', stackTrace),
+      );
+    }
   }
 
   static const String themeUseMaterial3Key = "themeUseMaterial3";
 
-  static bool getUseMaterial3() {
-    final bool? useMaterial3 = _box.get(themeUseMaterial3Key) as bool?;
-    return useMaterial3 ?? true;
+  @override
+  Result<bool> getUseMaterial3() {
+    try {
+      final bool? useMaterial3 = _box.get(themeUseMaterial3Key) as bool?;
+      return Result.success(useMaterial3 ?? true);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to get useMaterial3: $e', stackTrace),
+      );
+    }
   }
 
-  static Future setUseMaterial3(bool useMaterial3) async {
-    await _box.put(themeUseMaterial3Key, useMaterial3);
+  @override
+  Future<Result<void>> setUseMaterial3(bool useMaterial3) async {
+    try {
+      await _box.put(themeUseMaterial3Key, useMaterial3);
+      return const Result.success(null);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to set useMaterial3: $e', stackTrace),
+      );
+    }
   }
 
   static const String useOldThemeKey = "themeUseOldTheme";
 
-  static bool getUseOldTheme() {
-    final bool? useOldTheme = _box.get(useOldThemeKey) as bool?;
-    return useOldTheme ?? false;
+  @override
+  Result<bool> getUseOldTheme() {
+    try {
+      final bool? useOldTheme = _box.get(useOldThemeKey) as bool?;
+      return Result.success(useOldTheme ?? false);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to get useOldTheme: $e', stackTrace),
+      );
+    }
   }
 
-  static Future setUseOldTheme(bool useOldTheme) async {
-    await _box.put(useOldThemeKey, useOldTheme);
+  @override
+  Future<Result<void>> setUseOldTheme(bool useOldTheme) async {
+    try {
+      await _box.put(useOldThemeKey, useOldTheme);
+      return const Result.success(null);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to set useOldTheme: $e', stackTrace),
+      );
+    }
   }
 
   static const String themeColorKey = "ThemeColor";
 
-  static Color getColor() {
-    final int? colorValue = _box.get(themeColorKey) as int?;
-    return colorValue != null ? Color(colorValue) : Colors.brown;
+  @override
+  Result<Color> getColor() {
+    try {
+      final int? colorValue = _box.get(themeColorKey) as int?;
+      return Result.success(colorValue != null ? Color(colorValue) : Colors.brown);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to get color: $e', stackTrace),
+      );
+    }
   }
 
-  static Future setColor(Color color) async {
-    await _box.put(themeColorKey, color.toARGB32());
+  @override
+  Future<Result<void>> setColor(Color color) async {
+    try {
+      await _box.put(themeColorKey, color.toARGB32());
+      return const Result.success(null);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to set color: $e', stackTrace),
+      );
+    }
   }
 
   ///* ******* app language ******* */
 
   static const String _localeKey = "locale";
-  static Locale? getLocale() {
-    final value = _box.get(_localeKey) as String?;
-    if (value == null) return null;
-    return Locale(value);
+  
+  @override
+  Result<Locale?> getLocale() {
+    try {
+      final value = _box.get(_localeKey) as String?;
+      return Result.success(value == null ? null : Locale(value));
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to get locale: $e', stackTrace),
+      );
+    }
   }
 
-  static Future changeLocale(Locale locale) {
-    return _box.put(_localeKey, locale.languageCode);
+  @override
+  Future<Result<void>> changeLocale(Locale locale) async {
+    try {
+      await _box.put(_localeKey, locale.languageCode);
+      return const Result.success(null);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to change locale: $e', stackTrace),
+      );
+    }
   }
 
   ///* ******* timeRange ******* */
 
   static const String _statisticsTimeRangeKey = "statisticsTimeRange";
-  static TimeRange getStatisticsTimeRange() {
-    final value = _box.get(_statisticsTimeRangeKey) as String?;
-    if (value == null) return TimeRange.all;
-    return TimeRange.values.byName(value);
+  
+  @override
+  Result<TimeRange> getStatisticsTimeRange() {
+    try {
+      final value = _box.get(_statisticsTimeRangeKey) as String?;
+      return Result.success(value == null ? TimeRange.all : TimeRange.values.byName(value));
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to get statistics time range: $e', stackTrace),
+      );
+    }
   }
 
-  static Future changeStatisticsTimeRange(TimeRange timeRange) {
-    return _box.put(_statisticsTimeRangeKey, timeRange.name);
+  @override
+  Future<Result<void>> changeStatisticsTimeRange(TimeRange timeRange) async {
+    try {
+      await _box.put(_statisticsTimeRangeKey, timeRange.name);
+      return const Result.success(null);
+    } catch (e, stackTrace) {
+      return Result.failure(
+        LocalStorageFailure('Failed to change statistics time range: $e', stackTrace),
+      );
+    }
   }
 }

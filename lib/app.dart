@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:mudawanat_aleibadat/generated/l10n.dart';
 import 'package:mudawanat_aleibadat/scroll_behavior.dart';
+import 'package:mudawanat_aleibadat/src/core/di/injection_container.dart';
 import 'package:mudawanat_aleibadat/src/core/extension/extension_platform.dart';
-import 'package:mudawanat_aleibadat/src/core/repos/local_storage_repo.dart';
+import 'package:mudawanat_aleibadat/src/core/repos/i_local_storage_repo.dart';
+import 'package:mudawanat_aleibadat/src/core/utils/print.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/presentation/controller/bloc/deeds_calender_bloc.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_statistics/presentation/controller/cubit/deeds_statistics_cubit.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_summary/presentation/controller/cubit/deeds_summary_cubit.dart';
@@ -36,7 +40,19 @@ class _MyAppState extends State<MyApp> with WindowListener {
   @override
   void onWindowResize() {
     super.onWindowResize();
-    LocalStorageRepo.changeDesktopWindowSize(MediaQuery.of(context).size);
+    final localStorageRepo = sl<ILocalStorageRepo>();
+    // Handle the async result - onWindowResize is synchronous, so we can't await
+    unawaited(
+      localStorageRepo
+          .changeDesktopWindowSize(MediaQuery.of(context).size)
+          .then((result) {
+        if (result.isFailure) {
+          appPrint(
+            'Failed to save desktop window size: ${result.failureOrNull?.message}',
+          );
+        }
+      }),
+    );
   }
 
   @override

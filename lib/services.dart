@@ -2,9 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:mudawanat_aleibadat/src/core/di/injection_container.dart';
 import 'package:mudawanat_aleibadat/src/core/extension/extension_platform.dart';
 import 'package:mudawanat_aleibadat/src/core/managers/file_manager.dart';
-import 'package:mudawanat_aleibadat/src/core/repos/local_storage_repo.dart';
+import 'package:mudawanat_aleibadat/src/core/repos/i_local_storage_repo.dart';
 import 'package:mudawanat_aleibadat/src/core/utils/app_bloc_observer.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -21,14 +22,21 @@ Future<void> initServices() async {
   }
 
   await initHive();
-  await LocalStorageRepo.init();
+  
+  // Initialize dependency injection (this also initializes LocalStorageRepo)
+  await initDependencyInjection();
+  
   await FileManager.init();
 
   if (PlatformExtension.isDesktop) {
     await windowManager.ensureInitialized();
 
+    final localStorageRepo = sl<ILocalStorageRepo>();
+    final sizeResult = localStorageRepo.desktopWindowSize;
+    final Size windowSize = sizeResult.dataOrNull ?? const Size(400, 800);
+
     final WindowOptions windowOptions = WindowOptions(
-      size: LocalStorageRepo.desktopWindowSize,
+      size: windowSize,
       center: true,
     );
     windowManager.waitUntilReadyToShow(windowOptions, () async {

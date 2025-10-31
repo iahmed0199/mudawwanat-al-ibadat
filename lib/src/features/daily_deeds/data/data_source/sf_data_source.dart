@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/data_source/daily_deeds_repo.dart';
+import 'package:mudawanat_aleibadat/src/core/di/injection_container.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/models/daily_deeds.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/models/daily_deeds_extension.dart';
 import 'package:mudawanat_aleibadat/src/features/daily_deeds/data/models/slot.dart';
+import 'package:mudawanat_aleibadat/src/features/daily_deeds/domain/usecases/get_daily_deeds_by_date_range.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 
 class SlotsDataSource extends CalendarDataSource {
@@ -48,18 +49,24 @@ class SlotsDataSource extends CalendarDataSource {
 
 class SlotsDataSourceLoadMore extends SlotsDataSource {
   final Map<DateTime, bool> dataCollection;
+  final GetDailyDeedsByDateRange? _getDailyDeedsByDateRange;
+
   SlotsDataSourceLoadMore(
     super.source,
-    this.dataCollection,
-  );
+    this.dataCollection, {
+    GetDailyDeedsByDateRange? getDailyDeedsByDateRange,
+  }) : _getDailyDeedsByDateRange = getDailyDeedsByDateRange;
 
   @override
   Future<void> handleLoadMore(DateTime startDate, DateTime endDate) async {
     /// Get Deeds for that dateTime range
-    final loadedDeeds = await dailyDeedsRepo.getDailyDeedsByDateRange(
-      startDate.subtract(const Duration(days: 2)),
-      endDate.add(const Duration(days: 2)),
+    final getDailyDeedsByDateRange =
+        _getDailyDeedsByDateRange ?? sl<GetDailyDeedsByDateRange>();
+    final result = await getDailyDeedsByDateRange(
+      startDate: startDate.subtract(const Duration(days: 2)),
+      endDate: endDate.add(const Duration(days: 2)),
     );
+    final loadedDeeds = result.dataOrNull ?? [];
 
     /// Get unique deeds
     final deedsToAdd = loadedDeeds.fold(
